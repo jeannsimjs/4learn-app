@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>4Learn – Học Tiếng Việt</title>
+  <link rel="stylesheet" href="css/main.css" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&family=Baloo+2:wght@400;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" />
+  <!-- Marked.js for markdown -->
+  <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+  <!-- Supabase -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body>
+
+<!-- ═══════════════════════════════════════════
+     CONFIG MODAL (first-time setup)
+═══════════════════════════════════════════ -->
+<div id="config-modal" class="modal-overlay hidden">
+  <div class="modal-box config-box">
+    <div class="modal-logo">🎓 4Learn</div>
+    <h2>Thiết lập kết nối</h2>
+    <p>Nhập thông tin API để bắt đầu</p>
+    <div class="form-group">
+      <label>Supabase URL</label>
+      <input id="cfg-sb-url" type="text" placeholder="https://xxx.supabase.co" />
+    </div>
+    <div class="form-group">
+      <label>Supabase Anon Key</label>
+      <input id="cfg-sb-key" type="text" placeholder="eyJ..." />
+    </div>
+    <div class="form-group">
+      <label>Groq API Key</label>
+      <input id="cfg-groq-key" type="text" placeholder="gsk_..." />
+    </div>
+    <button class="btn-primary" onclick="saveConfig()">Lưu & Bắt đầu</button>
+    <p class="config-note">Thông tin được lưu trên trình duyệt của bạn</p>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════
+     TOP BAR
+═══════════════════════════════════════════ -->
+<header class="topbar">
+  <div class="topbar-left">
+    <span class="logo-text">🎓 4Learn</span>
+  </div>
+  <div class="topbar-center" id="nav-tabs">
+    <button class="nav-tab active" data-page="home" onclick="navigate('home')"><i class="fa fa-home"></i> Trang chủ</button>
+    <button class="nav-tab" data-page="league" onclick="navigate('league')"><i class="fa fa-trophy"></i> Bảng xếp hạng</button>
+    <button class="nav-tab admin-only hidden" data-page="admin" onclick="navigate('admin')"><i class="fa fa-cog"></i> Quản trị</button>
+  </div>
+  <div class="topbar-right">
+    <div class="xp-pill"><i class="fa fa-bolt"></i> <span id="user-xp">0</span> XP</div>
+    <div class="streak-pill"><i class="fa fa-fire"></i> <span id="user-streak">0</span></div>
+    <button class="btn-icon" onclick="showProfile()"><i class="fa fa-user-circle"></i></button>
+    <button class="btn-icon" onclick="showConfig()"><i class="fa fa-sliders"></i></button>
+  </div>
+</header>
+
+<!-- ═══════════════════════════════════════════
+     PAGES
+═══════════════════════════════════════════ -->
+<main id="app-main">
+
+  <!-- HOME PAGE -->
+  <div id="page-home" class="page active">
+    <div class="home-hero">
+      <h1>Học ngay hôm nay! 🚀</h1>
+      <p>Chọn chủ đề bạn muốn khám phá</p>
+    </div>
+    <div id="categories-grid" class="categories-grid">
+      <div class="loading-spinner"><i class="fa fa-spinner fa-spin"></i> Đang tải...</div>
+    </div>
+  </div>
+
+  <!-- LESSONS LIST PAGE -->
+  <div id="page-lessons" class="page hidden">
+    <button class="back-btn" onclick="navigate('home')"><i class="fa fa-arrow-left"></i> Quay lại</button>
+    <div id="lessons-header" class="lessons-header"></div>
+    <div id="lessons-list" class="lessons-list"></div>
+  </div>
+
+  <!-- LESSON VIEWER PAGE -->
+  <div id="page-lesson" class="page hidden">
+    <button class="back-btn" onclick="backToLessons()"><i class="fa fa-arrow-left"></i> Quay lại</button>
+    <div id="lesson-content-wrap" class="lesson-content-wrap"></div>
+  </div>
+
+  <!-- QUIZ PAGE -->
+  <div id="page-quiz" class="page hidden">
+    <div id="quiz-wrap" class="quiz-wrap"></div>
+  </div>
+
+  <!-- LEAGUE PAGE -->
+  <div id="page-league" class="page hidden">
+    <div class="league-header">
+      <h2>🏆 Bảng Xếp Hạng Toàn Cầu</h2>
+      <p>Tuần này · Cập nhật liên tục</p>
+    </div>
+    <div class="league-tiers">
+      <button class="tier-btn active" data-tier="gold" onclick="switchTier('gold')">🥇 Vàng</button>
+      <button class="tier-btn" data-tier="silver" onclick="switchTier('silver')">🥈 Bạc</button>
+      <button class="tier-btn" data-tier="bronze" onclick="switchTier('bronze')">🥉 Đồng</button>
+    </div>
+    <div id="league-list" class="league-list">
+      <div class="loading-spinner"><i class="fa fa-spinner fa-spin"></i></div>
+    </div>
+  </div>
+
+  <!-- ADMIN PAGE -->
+  <div id="page-admin" class="page hidden">
+    <div class="admin-wrap">
+      <h2>⚙️ Quản trị viên</h2>
+      <div class="admin-tabs">
+        <button class="admin-tab active" onclick="adminSwitch('categories')">Chủ đề</button>
+        <button class="admin-tab" onclick="adminSwitch('lessons')">Bài học</button>
+      </div>
+      <div id="admin-categories" class="admin-section">
+        <button class="btn-primary" onclick="openCatModal()"><i class="fa fa-plus"></i> Thêm chủ đề</button>
+        <div id="admin-cat-list" class="admin-list"></div>
+      </div>
+      <div id="admin-lessons" class="admin-section hidden">
+        <div class="form-group">
+          <label>Chọn chủ đề</label>
+          <select id="admin-cat-select" onchange="loadAdminLessons()">
+            <option value="">-- Chọn --</option>
+          </select>
+        </div>
+        <button class="btn-primary" onclick="openLessonModal()"><i class="fa fa-plus"></i> Thêm bài học</button>
+        <div id="admin-lesson-list" class="admin-list"></div>
+      </div>
+    </div>
+  </div>
+
+</main>
+
+<!-- ═══════════════════════════════════════════
+     CHATBOT BUTTON + PANEL
+═══════════════════════════════════════════ -->
+<button id="chatbot-btn" class="chatbot-fab" onclick="toggleChatbot()">
+  <i class="fa fa-robot"></i>
+</button>
+<div id="chatbot-panel" class="chatbot-panel hidden">
+  <div class="chatbot-header">
+    <span>🤖 Trợ lý 4Learn</span>
+    <button onclick="toggleChatbot()"><i class="fa fa-times"></i></button>
+  </div>
+  <div id="chatbot-messages" class="chatbot-messages">
+    <div class="chat-msg bot">Xin chào! Tôi có thể giúp bạn học tập. Hãy đặt câu hỏi! 🌟</div>
+  </div>
+  <div class="chatbot-input-row">
+    <input id="chatbot-input" type="text" placeholder="Hỏi gì đó..." onkeydown="if(event.key==='Enter') sendChat()" />
+    <button onclick="sendChat()"><i class="fa fa-paper-plane"></i></button>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════
+     CATEGORY MODAL (Admin)
+═══════════════════════════════════════════ -->
+<div id="cat-modal" class="modal-overlay hidden">
+  <div class="modal-box">
+    <h3 id="cat-modal-title">Thêm chủ đề</h3>
+    <div class="form-group"><label>Tên chủ đề</label><input id="cat-name" type="text" placeholder="Vd: Ngữ pháp" /></div>
+    <div class="form-group"><label>Mô tả</label><input id="cat-desc" type="text" placeholder="Mô tả ngắn" /></div>
+    <div class="form-group"><label>Icon (emoji)</label><input id="cat-icon" type="text" placeholder="📚" /></div>
+    <div class="form-group"><label>Màu (hex)</label><input id="cat-color" type="color" value="#58CC02" /></div>
+    <div class="modal-actions">
+      <button class="btn-secondary" onclick="closeCatModal()">Hủy</button>
+      <button class="btn-primary" onclick="saveCategory()">Lưu</button>
+    </div>
+    <input type="hidden" id="cat-edit-id" />
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════
+     LESSON MODAL (Admin)
+═══════════════════════════════════════════ -->
+<div id="lesson-modal" class="modal-overlay hidden">
+  <div class="modal-box modal-wide">
+    <h3 id="lesson-modal-title">Thêm bài học</h3>
+    <div class="form-group"><label>Tiêu đề bài học</label><input id="lesson-title-inp" type="text" placeholder="Tên bài học" /></div>
+    <div class="form-group"><label>Nội dung (Markdown)</label><textarea id="lesson-md" rows="10" placeholder="## Tiêu đề&#10;Viết nội dung bằng Markdown..."></textarea></div>
+    <div class="form-group"><label>XP thưởng</label><input id="lesson-xp" type="number" value="10" min="1" /></div>
+    <div class="form-group"><label>Thứ tự</label><input id="lesson-order" type="number" value="1" min="1" /></div>
+    <hr style="border-color:var(--border);margin:16px 0"/>
+    <h4>Quiz (tùy chọn)</h4>
+    <div id="quiz-builder"></div>
+    <button class="btn-secondary" onclick="addQuizQuestion()"><i class="fa fa-plus"></i> Thêm câu hỏi</button>
+    <div class="modal-actions">
+      <button class="btn-secondary" onclick="closeLessonModal()">Hủy</button>
+      <button class="btn-primary" onclick="saveLesson()">Lưu bài học</button>
+    </div>
+    <input type="hidden" id="lesson-edit-id" />
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════
+     XP TOAST + LEAGUE RESET MODAL
+═══════════════════════════════════════════ -->
+<div id="xp-toast" class="xp-toast hidden">+<span id="xp-toast-val">10</span> XP! 🎉</div>
+
+<div id="reset-modal" class="modal-overlay hidden">
+  <div class="modal-box text-center">
+    <div id="reset-rank-display" style="font-size:64px;margin-bottom:12px">🏆</div>
+    <h2 id="reset-rank-title">Chúc mừng!</h2>
+    <p id="reset-rank-desc">Bạn đã hoàn thành tuần này xuất sắc!</p>
+    <button class="btn-primary" onclick="closeResetModal()">Tiếp tục học!</button>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════
+     SCRIPTS
+═══════════════════════════════════════════ -->
+<script src="api/supabase.js"></script>
+<script src="api/groq.js"></script>
+<script src="js/config.js"></script>
+<script src="js/auth.js"></script>
+<script src="js/home.js"></script>
+<script src="js/lessons.js"></script>
+<script src="js/quiz.js"></script>
+<script src="js/league.js"></script>
+<script src="js/admin.js"></script>
+<script src="js/chatbot.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
